@@ -1,0 +1,7 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {stageResults,cumulativeResults,qualifyingResults,validateData} from '../dist/rules.js';
+const setup=()=>({id:'c',name:'Copa',drivers:['a','b','c'].map(id=>({id,name:id})),rallies:[{id:'r',name:'Rally',stages:3,closed:false,times:{a:[10000,30000,null],b:[12000,20000,null],c:[9000,null,null]},quali:{a:5000,b:4000}}]});
+test('TC ordenado, líder y diferencias exactas; empates comparten posición',()=>{const c=setup(),r=c.rallies[0];assert.deepEqual(stageResults(c,r,0).map(d=>[d.id,d.rank,d.gap]),[['c',1,0],['a',2,1000],['b',3,3000]]);r.times.a[0]=9000;assert.deepEqual(stageResults(c,r,0).map(d=>d.rank),[1,1,3]);assert.ok(stageResults(c,r,2).every(d=>d.rank===null&&d.gap===null));});
+test('general cambia de líder al sumar TC sin incluir quali; pendientes no ganan',()=>{const c=setup(),r=c.rallies[0],result=cumulativeResults(c,r);assert.equal(result.through,2);assert.deepEqual(result.rows.map(d=>[d.id,d.total,d.gap]),[['b',32000,0],['a',40000,8000],['c',null,null]]);r.times.b[1]=null;assert.equal(cumulativeResults(c,r).rows[0].id,'a');});
+test('quali independiente e importación compatible con copias antiguas',()=>{const c=setup(),r=c.rallies[0];assert.equal(qualifyingResults(c,r)[0].id,'b');assert.equal(validateData({version:1,championships:[c]}).championships[0].rallies[0].quali.b,4000);r.quali.b=-1;assert.throws(()=>validateData({version:1,championships:[c]}));delete r.quali;assert.ok(validateData({version:1,championships:[c]}));});
